@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Social Shield — Bullying & Depression Detector</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #141720;
+      --card:     #1a1e2a;
+      --border:   #252b3b;
+      --accent:   #5e81f4;
+      --accent2:  #f45e81;
+      --green:    #4ade80;
+      --yellow:   #facc15;
+      --red:      #f87171;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --mono:     'Space Mono', monospace;
+      --sans:     'Syne', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── header ── */
+    header {
+      width: 100%; max-width: 860px;
+      padding: 48px 24px 0;
+      position: relative; z-index: 1;
+    }
+    .logo-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 6px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    h1 {
+      font-size: clamp(22px, 4vw, 30px);
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--text), var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      font-family: var(--mono);
+      margin-bottom: 36px;
+    }
+
+    /* ── main card ── */
+    main {
+      width: 100%; max-width: 860px;
+      padding: 0 24px 60px;
+      position: relative; z-index: 1;
+    }
+
+    .input-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .input-label {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      padding: 14px 16px;
+      resize: vertical;
+      min-height: 110px;
+      outline: none;
+      transition: border-color .2s;
+      line-height: 1.6;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .btn-row {
+      display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 10px 22px;
+      transition: opacity .15s, transform .1s;
+    }
+    button:hover { opacity: .88; transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    #analyzeBtn {
+      background: linear-gradient(135deg, var(--accent), #7c9df7);
+      color: #fff;
+    }
+    #clearBtn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* ── example chips ── */
+    .examples-row {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
+    }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+
+    /* ── loading ── */
+    #loading {
+      display: none;
+      align-items: center; gap: 10px;
+      padding: 16px 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── results ── */
+    #results { display: none; animation: fadeUp .35s ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .result-card-title {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+    .result-label {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    /* prob bars */
+    .prob-item { margin-bottom: 9px; }
+    .prob-row {
+      display: flex; justify-content: space-between;
+      font-size: 12px; font-family: var(--mono);
+      margin-bottom: 4px;
+    }
+    .prob-name { color: var(--text); }
+    .prob-val  { color: var(--accent); }
+    .prob-bar-bg {
+      height: 5px;
+      background: var(--surface);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .prob-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), #7c9df7);
+      transition: width .5s ease;
+    }
+
+    /* risk badge */
+    .risk-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      display: flex; align-items: flex-start; gap: 14px;
+    }
+    .risk-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .risk-dot.low      { background: var(--green); color: var(--green); }
+    .risk-dot.moderate { background: var(--yellow); color: var(--yellow); }
+    .risk-dot.high     { background: var(--red); color: var(--red); }
+
+    .risk-text-wrap {}
+    .risk-level-label {
+      font-size: 18px; font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .risk-level-label.low      { color: var(--green); }
+    .risk-level-label.moderate { color: var(--yellow); }
+    .risk-level-label.high     { color: var(--red); }
+    .risk-msg { color: var(--muted); font-size: 13px; }
+
+    /* advice card */
+    .advice-card {
+      background: var(--card);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 14px 14px 0;
+      padding: 18px 20px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    /* error */
+    #error-box {
+      display: none;
+      background: rgba(248, 113, 113, .08);
+      border: 1px solid rgba(248, 113, 113, .3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: var(--red);
+      font-family: var(--mono);
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    footer {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 20px;
+      text-align: center;
+      position: relative; z-index: 1;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-row">
+    <div class="logo-icon">🛡️</div>
+    <h1>Social Shield</h1>
+  </div>
+  <p class="subtitle">// AI-powered bullying & depression signal detector</p>
+</header>
+
+<main>
+  <!-- INPUT CARD -->
+  <div class="input-card">
+    <label class="input-label" for="textInput">Paste a social media post or tweet</label>
+    <textarea id="textInput" placeholder="Type or paste a post here... e.g. 'Nobody cares about me anymore, I feel so alone'"></textarea>
+
+    <div class="btn-row">
+      <button id="analyzeBtn" onclick="analyze()">Analyze Text</button>
+      <button id="clearBtn" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div class="examples-row">
+      <span style="font-size:11px;font-family:var(--mono);color:var(--muted);align-self:center;">Try:</span>
+      <span class="chip" onclick="setExample(this)">I can't do this anymore, everything hurts</span>
+      <span class="chip" onclick="setExample(this)">You don't belong here, go back to your country</span>
+      <span class="chip" onclick="setExample(this)">Had an amazing day with friends at the park!</span>
+      <span class="chip" onclick="setExample(this)">Nobody wants to hear your stupid opinions, shut up</span>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div id="loading">
+    <div class="spinner"></div>
+    <span>Analyzing content...</span>
+  </div>
+
+  <!-- ERROR -->
+  <div id="error-box"></div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div class="results-grid">
+      <!-- Bullying card -->
+      <div class="result-card">
+        <div class="result-card-title">Cyberbullying Detection</div>
+        <div class="result-label" id="bully-label">—</div>
+        <div id="bully-probs"></div>
+      </div>
+
+      <!-- Depression card -->
+      <div class="result-card">
+        <div class="result-card-title">Depression Signals</div>
+        <div class="result-label" id="dep-label">—</div>
+        <div id="dep-probs"></div>
+      </div>
+    </div>
+
+    <!-- Risk card -->
+    <div class="risk-card">
+      <div class="risk-dot" id="risk-dot"></div>
+      <div class="risk-text-wrap">
+        <div class="risk-level-label" id="risk-level">—</div>
+        <div class="risk-msg" id="risk-msg">—</div>
+      </div>
+    </div>
+
+    <!-- Advice -->
+    <div class="advice-card" id="advice-text">—</div>
+  </div>
+</main>
+
+<footer>Social Media Analysis for Detecting Bullying and Depression · CMRIT · 2024–25</footer>
+
+<script>
+  function setExample(el) {
+    document.getElementById('textInput').value = el.textContent.trim();
+    document.getElementById('textInput').focus();
+  }
+
+  function clearAll() {
+    document.getElementById('textInput').value = '';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('error-box').style.display = 'none';
+    document.getElementById('loading').style.display = 'none';
+  }
+
+  function buildProbBars(container, probs) {
+    container.innerHTML = '';
+    const sorted = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+    sorted.forEach(([label, prob]) => {
+      const pct = Math.round(prob * 100);
+      container.innerHTML += `
+        <div class="prob-item">
+          <div class="prob-row">
+            <span class="prob-name">${label}</span>
+            <span class="prob-val">${pct}%</span>
+          </div>
+          <div class="prob-bar-bg">
+            <div class="prob-bar-fill" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+    });
+  }
+
+  async function analyze() {
+    const text = document.getElementById('textInput').value.trim();
+    if (!text) {
+      showError('Please enter some text to analyze.');
+      return;
+    }
+
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('error-box').style.display = 'none';
+    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('analyzeBtn').disabled = true;
+
+    try {
+      const resp = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+
+      const data = await resp.json();
+
+      if (!resp.ok || data.error) {
+        throw new Error(data.error || `Server error ${resp.status}`);
+      }
+
+      // ── Bullying ──
+      document.getElementById('bully-label').textContent = data.bullying.label;
+      buildProbBars(document.getElementById('bully-probs'), data.bullying.probabilities);
+
+      // ── Depression ──
+      document.getElementById('dep-label').textContent = data.depression.label;
+      buildProbBars(document.getElementById('dep-probs'), data.depression.probabilities);
+
+      // ── Risk ──
+      const rl = data.risk_level;
+      const dot = document.getElementById('risk-dot');
+      const lvl = document.getElementById('risk-level');
+      dot.className = `risk-dot ${rl}`;
+      lvl.className = `risk-level-label ${rl}`;
+      lvl.textContent = rl.charAt(0).toUpperCase() + rl.slice(1) + ' Risk';
+      document.getElementById('risk-msg').textContent = data.risk_message;
+
+      // ── Advice ──
+      document.getElementById('advice-text').textContent = data.advice;
+
+      document.getElementById('results').style.display = 'block';
+
+    } catch (err) {
+      showError('Error: ' + err.message + '. Make sure train_models.py has been run and the Flask server is running.');
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('analyzeBtn').disabled = false;
+    }
+  }
+
+  function showError(msg) {
+    const eb = document.getElementById('error-box');
+    eb.textContent = msg;
+    eb.style.display = 'block';
+  }
+
+  // Allow Ctrl+Enter to submit
+  document.getElementById('textInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) analyze();
+  });
+</script>
+</body>
+</html>
